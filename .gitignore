@@ -19,6 +19,7 @@ tfplan
 *.env.local
 *.secret
 *.secret.*
+.credentials/
 credentials.json
 client_secret*.json
 service-account*.json

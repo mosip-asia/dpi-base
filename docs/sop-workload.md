@@ -32,9 +32,9 @@ Before working on any project, developers set up their local workstation:
 
 1. **Authenticate with Google Cloud**:
    ```bash
-   gcloud auth login
-   gcloud auth application-default login
+   ./scripts/setup_credentials.sh --quota-project <domain>-mgmt
    ```
+   *Runs `gcloud auth login`, sets the active project and ADC quota project to `<domain>-mgmt` (e.g. `base-mgmt`), and copies the ADC file into `.credentials/adc.json` (gitignored, mode `600`). Pass `--skip-login` if already authenticated. Never store static Service Account keys.*
 2. **Configure Local Environment (`.env`)**:
    ```bash
    cp .env.example .env
@@ -115,14 +115,26 @@ terraform {
   }
 
   backend "gcs" {
-    bucket = "<domain>-dpi-ait-ac-th-tfstate"
-    prefix = "<workload>"
+    bucket      = "<domain>-dpi-ait-ac-th-tfstate"
+    prefix      = "<workload>"
+    credentials = "../../.credentials/adc.json"
   }
 }
 
 provider "google" {
-  project = "<domain>-<workload>"
-  region  = "asia-southeast1"
+  project     = "<domain>-<workload>"
+  region      = "asia-southeast1"
+  credentials = "../../.credentials/adc.json"
+}
+
+# Double guardrail: verify the repo-local credential explicitly targets this domain's management project
+data "google_client_config" "current" {
+  lifecycle {
+    precondition {
+      condition     = try(jsondecode(file("../../.credentials/adc.json")).quota_project_id, "") == "<domain>-mgmt"
+      error_message = "Credential guardrail failed: .credentials/adc.json must explicitly set quota_project_id = \"<domain>-mgmt\". Run: ./scripts/setup_credentials.sh --quota-project <domain>-mgmt"
+    }
+  }
 }
 ```
 

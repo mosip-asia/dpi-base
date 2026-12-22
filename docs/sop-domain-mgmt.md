@@ -86,7 +86,7 @@ Before running the bootstrap, understand exactly what inputs are consumed and wh
 | Input Category | Variable / Prerequisite | Description & Requirements |
 | :--- | :--- | :--- |
 | **Authentication** | **Active `gcloud` Account** | Authenticated as an Org Admin (e.g. `akraradet@ait.asia`) via `gcloud auth login`. |
-| | **ADC Credentials** | Local Application Default Credentials via `gcloud auth application-default login`. |
+| | **ADC Credentials** | Repo-local Application Default Credentials at `.credentials/adc.json` (gitignored) via `./scripts/setup_credentials.sh` (User ADC or SA impersonation, never static SA keys). |
 | | **IAM Permissions** | `roles/resourcemanager.organizationAdmin` (or `folderCreator` + `projectCreator`) on Org `350922776586`. |
 | | **Billing Permission** | `roles/billing.admin` or `roles/billing.user` on the target billing account (owned by `admin@dpi.ait.ac.th`). |
 | **Domain Identity** | **`DOMAIN_NAME`** | Unique domain slug (e.g. `mosip-asia`). Lowercase alphanumeric + hyphens, max 24 characters. |
@@ -163,9 +163,10 @@ Before running the bootstrap, understand exactly what inputs are consumed and wh
 
 ## 🔒 Step 3: Deploy Management Plane via Terraform
 
-Once the anchor project and bucket exist, deploy the domain's Terraform modules:
+Once the anchor project and bucket exist, ensure `.credentials/adc.json` is generated for your domain and deploy the Terraform modules:
 
 ```bash
+./scripts/setup_credentials.sh --quota-project <domain>-mgmt
 cd <domain>-mgmt/terraform
 terraform init
 terraform plan

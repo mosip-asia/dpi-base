@@ -26,14 +26,26 @@ terraform {
   }
 
   backend "gcs" {
-    bucket = "base-dpi-ait-ac-th-tfstate"
-    prefix = "foundation"
+    bucket      = "base-dpi-ait-ac-th-tfstate"
+    prefix      = "foundation"
+    credentials = "../../.credentials/adc.json"
   }
 }
 
 provider "google" {
-  project = var.project_id
-  region  = var.region
+  project     = var.project_id
+  region      = var.region
+  credentials = "../../.credentials/adc.json"
+}
+
+# Double guardrail: verify the repo-local credential explicitly targets this management project
+data "google_client_config" "current" {
+  lifecycle {
+    precondition {
+      condition     = try(jsondecode(file("../../.credentials/adc.json")).quota_project_id, "") == var.project_id
+      error_message = "Credential guardrail failed: .credentials/adc.json must explicitly set quota_project_id = \"${var.project_id}\". Run: ./scripts/setup_credentials.sh --quota-project ${var.project_id}"
+    }
+  }
 }
 
 # ==========================================================
