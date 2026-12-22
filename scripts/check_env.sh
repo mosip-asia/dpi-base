@@ -204,6 +204,45 @@ else
   fi
 fi
 
+# --- Repo-Local Terraform ADC Check (.credentials/adc.json) ---
+ADC_FILE="${REPO_ROOT}/.credentials/adc.json"
+EXPECTED_QUOTA_PROJECT="${DOMAIN_NAME}-mgmt"
+if [[ ! -f "${ADC_FILE}" ]]; then
+  log_warn "Terraform ADC" "Not found at .credentials/adc.json. Run './scripts/setup_credentials.sh' before Terraform."
+elif command -v python3 >/dev/null 2>&1; then
+  ADC_META=$(python3 - "${ADC_FILE}" <<'PY' 2>/dev/null || echo "error|"
+import json
+import sys
+
+with open(sys.argv[1], "r", encoding="utf-8") as f:
+    data = json.load(f)
+
+print(f"{data.get('type', 'unknown')}|{data.get('quota_project_id', '')}")
+PY
+  )
+  ADC_TYPE="${ADC_META%%|*}"
+  ADC_QUOTA="${ADC_META#*|}"
+  if [[ "${ADC_TYPE}" == "error" ]]; then
+    log_warn "Terraform ADC" ".credentials/adc.json could not be parsed as JSON."
+  elif [[ "${ADC_TYPE}" == "service_account" ]]; then
+    log_warn "Terraform ADC" ".credentials/adc.json uses a static service_account key; prefer authorized_user or impersonated_service_account."
+  elif [[ -z "${ADC_QUOTA}" || "${ADC_QUOTA}" != "${EXPECTED_QUOTA_PROJECT}" ]]; then
+    log_warn "Terraform ADC" ".credentials/adc.json (type=${ADC_TYPE}, quota_project=${ADC_QUOTA:-unset}, expected=${EXPECTED_QUOTA_PROJECT})"
+  else
+    log_ok "Terraform ADC" ".credentials/adc.json (type=${ADC_TYPE}, quota_project=${ADC_QUOTA})"
+  fi
+else
+  log_ok "Terraform ADC" "Found .credentials/adc.json"
+fi
+
+# --- Git Pre-Commit Leak Guard Check ---
+HOOKS_PATH="$(git -C "${REPO_ROOT}" config --get core.hooksPath 2>/dev/null || true)"
+if [[ "${HOOKS_PATH}" == ".githooks" ]]; then
+  log_ok "Git Hooks" "core.hooksPath=.githooks (pre-commit leak guard active)"
+else
+  log_warn "Git Hooks" "Pre-commit leak guard not activated. Run: git config core.hooksPath .githooks"
+fi
+
 echo ""
 echo "--- [2/2] Live Google Cloud IAM & Permission Readiness Checks ---"
 
@@ -218,6 +257,13 @@ else
     log_fail "gcloud Auth" "No active account found. Run 'gcloud auth login' first."
   else
     log_ok "gcloud Auth" "Authenticated as ${ACTIVE_ACCOUNT}"
+
+    ACTIVE_PROJECT=$(gcloud config get-value project 2>/dev/null || true)
+    if [[ "${ACTIVE_PROJECT}" == "${EXPECTED_QUOTA_PROJECT}" ]]; then
+      log_ok "gcloud Project" "${ACTIVE_PROJECT}"
+    else
+      log_warn "gcloud Project" "Active gcloud project is '${ACTIVE_PROJECT:-unset}' (expected '${EXPECTED_QUOTA_PROJECT}'). Tip: isolate with 'gcloud config configurations create dpi-${DOMAIN_NAME}' or run 'gcloud config set project ${EXPECTED_QUOTA_PROJECT}'."
+    fi
 
     echo ""
     echo " Verifying required IAM roles for ${ACTIVE_ACCOUNT}..."

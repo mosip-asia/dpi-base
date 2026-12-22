@@ -75,11 +75,13 @@ We enforce a strict separation between break-glass recovery and daily operationa
 When onboarding as a contributor or cloning this repository, follow these steps to configure your local environment:
 
 ### 1. Authenticate with Google Cloud
-Ensure your local `gcloud` CLI and Application Default Credentials (ADC) are authenticated with your authorized operating identity (e.g. `@ait.asia`):
+Set up your `gcloud` CLI session, project, ADC quota project, and repo-local Terraform credential file (`.credentials/adc.json`, gitignored):
 ```bash
-gcloud auth login
-gcloud auth application-default login
+./scripts/setup_credentials.sh --quota-project base-mgmt
 ```
+*(Runs `gcloud auth login`, `gcloud config set project base-mgmt`, `gcloud auth application-default login`, `gcloud auth application-default set-quota-project base-mgmt`, and copies the ADC file to `.credentials/adc.json` with mode `600`. Pass `--skip-login` if already logged in, or `--impersonate-sa <sa-email>` for SA impersonation. Defaults to `${DOMAIN_NAME}-mgmt` from `.env`, or `base-mgmt`. Never store static Service Account JSON keys in `.credentials/`.)*
+
+*(Tip: If you work across multiple GCP organizations, create a named `gcloud` profile first: `gcloud config configurations create dpi-base`.)*
 
 ### 2. Configure Local Environment (`.env`)
 Copy the environment template:
@@ -94,7 +96,14 @@ cp .env.example .env
   gcloud secrets versions access latest --secret=billing-account-id --project=base-mgmt
   ```
 
-### 3. Verify Configuration
+### 3. Activate Pre-Commit Leak Guard
+Enable the repo-managed Git pre-commit hook to block secrets, credentials, billing IDs, and state files from being committed:
+```bash
+git config core.hooksPath .githooks
+```
+*(You can also run a full scan of all tracked files anytime with `./scripts/check_leaks.sh --all`.)*
+
+### 4. Verify Configuration
 Run pre-flight checks to ensure your workstation and IAM permissions are ready:
 ```bash
 ./scripts/check_env.sh
