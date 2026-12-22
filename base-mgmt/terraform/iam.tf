@@ -9,6 +9,7 @@ resource "google_project_service" "iam_apis" {
     "cloudresourcemanager.googleapis.com",
     "compute.googleapis.com",
     "drive.googleapis.com",
+    "sheets.googleapis.com",
   ])
 
   project            = var.project_id
